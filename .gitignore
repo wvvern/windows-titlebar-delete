@@ -1,0 +1,11 @@
+.gradle/
+.gradle-harness/
+build/
+build-harness/
+out/
+run/
+runs/
+.idea/
+*.iml
+.vscode/
+.kotlin/
