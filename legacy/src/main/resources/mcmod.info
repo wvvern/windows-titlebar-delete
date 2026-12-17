@@ -1,0 +1,12 @@
+[
+  {
+    "modid": "${modid}",
+    "name": "Windows Titlebar Delete",
+    "description": "Removes the Windows titlebar from the Minecraft window.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "logoFile": "assets/windowstitlebardelete/icon.png",
+    "url": "https://modrinth.com/mod/windows-titlebar-delete",
+    "authorList": ["wvvern"]
+  }
+]
