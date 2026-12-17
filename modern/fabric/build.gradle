@@ -1,0 +1,47 @@
+// Only switch Loom to Quilt when running runClient with -Pquilt, leaving release builds unaffected.
+def quilt = project.hasProperty('quilt') && gradle.startParameter.taskNames.every { it.endsWith('runClient') }
+if (quilt) {
+    ext['loom.platform'] = 'quilt'
+}
+
+apply from: rootProject.file('gradle/shared.gradle')
+
+architectury {
+    platformSetupLoomIde()
+    fabric()
+}
+
+def loader = quilt ? "org.quiltmc:quilt-loader:$rootProject.quilt_loader_version" : "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
+
+if (quilt) {
+    repositories { maven { url 'https://maven.quiltmc.org/repository/release/' } }
+    loom.runs.named('client') { runDir 'run/quilt' }
+    // Copy the already-built Fabric release jar so the manifest keeps Fabric Loader metadata.
+    def quiltMods = tasks.register('quiltMods', Sync) {
+        from { project.releaseJarTask.get().archiveFile.get().asFile }
+        into 'run/quilt/mods'
+    }
+    // Load the mod from run/quilt/mods like a real install instead of the dev classpath.
+    configurations.matching { it.name == 'developmentFabric' }.configureEach { extendsFrom = [] }
+    tasks.named('runClient') {
+        dependsOn quiltMods
+        classpath = files(classpath.from.toList()).minus(sourceSets.main.output + configurations.common)
+    }
+}
+
+dependencies {
+    add(project.modImplementation, loader)
+}
+
+processResources {
+    def props = [
+            mod_id           : rootProject.mod_id,
+            mod_name         : rootProject.mod_name,
+            version          : project.version,
+            minecraft_range  : project.minecraft_range_fabric,
+            java_version     : project.java_version,
+            fabric_loader_min: rootProject.fabric_loader_min,
+    ]
+    inputs.properties props
+    filesMatching('fabric.mod.json') { expand props }
+}
