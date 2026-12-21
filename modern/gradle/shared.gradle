@@ -56,6 +56,7 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(javaVersion) } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
 processResources {
+    if (loader != 'common') from(rootProject.file('../LICENSE'))
     def props = [java_version: javaVersion]
     inputs.properties props
     filesMatching(['*.mixins.json']) { expand props }

@@ -78,6 +78,7 @@ tasks.withType(JavaCompile::class) {
 }
 
 tasks.processResources {
+    from(rootProject.file("../LICENSE"))
     inputs.property("version", project.version)
     inputs.property("mcversion", mcVersion)
     inputs.property("modid", modid)
