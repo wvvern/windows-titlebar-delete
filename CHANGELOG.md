@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1
+
+- build: Package the Apache-2.0 `LICENSE` file in modern and legacy release jars
+
 ## 2.0.0
 
 Ground-up rewrite supporting Minecraft 1.8.9 through 26.3 across Fabric, Quilt, Forge, and NeoForge.
