@@ -6,7 +6,7 @@ Windows only. On Linux and macOS the mod logs a single message and does nothing.
 
 ## Usage
 
-Press `F12` in-game to toggle the titlebar (rebindable under **Controls -> Miscellaneous** as *Toggle Titlebar*). The keybind only fires when no screen or chat is open.
+Press `F12` in-game to toggle the titlebar (rebindable under **Controls -> Miscellaneous** as *Toggle Titlebar*).
 
 The titlebar is hidden on a fresh install, and your toggle state is saved across restarts in `config/windowstitlebardelete.json`:
 
@@ -17,12 +17,12 @@ The titlebar is hidden on a fresh install, and your toggle state is saved across
 }
 ```
 
-- `hidden`: whether to hide the titlebar on startup (updated automatically when you toggle).
-- `keepResizeBorder`: keeps the thin resize frame so you can drag edges and maximize with `Win+Up`. Set to `false` (while the game is closed) for a completely frameless window.
+- `hidden`: whether to hide the titlebar on startup, updated automatically when you toggle.
+- `keepResizeBorder`: keeps the thin resize frame so you can drag edges and maximize with `Win+Up`. Set to `false` while the game is closed for a completely frameless window.
 
 ## Limits
 
-- Does not modify the window while in fullscreen; toggling in fullscreen takes effect once you return to windowed mode.
+- Does not modify the window in fullscreen. Toggling in fullscreen takes effect when you return to windowed mode.
 - Toggling fullscreen on and off while unmaximized and borderless can slightly grow the window height each time.
 - Leaves windows already set to `WS_POPUP` untouched, so other borderless-window mods stay in control.
 
@@ -30,12 +30,10 @@ The titlebar is hidden on a fresh install, and your toggle state is saved across
 
 | Loader | Minecraft |
 |--------|-----------|
-| Fabric | 1.16.5, 1.17.1, 1.18.2, 1.19 to 1.19.2, 1.19.4 to 1.20.1, 1.20.3 to 1.21.11, 26.1 to 26.4.1 |
-| Quilt | Fabric jar, 1.16.5 to 1.21.11 |
-| NeoForge | 1.20.4, 1.20.6, 1.21.1, 1.21.3 to 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 to 26.4.1 |
-| Forge | 1.8.9, 1.12.2, 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.19.4, 1.20.1, 1.20.4 |
-
-Fabric API is not required.
+| Fabric | 1.16.5, 1.17.1, 1.18.2, 1.19.x, 1.20.x, 1.21.x, 26.1 to 26.4 |
+| Quilt | 1.16.5 to 1.21.x (Fabric jar) |
+| NeoForge | 1.20.4, 1.20.6, 1.21.x, 26.1 to 26.4 |
+| Forge | 1.8.9, 1.12.2, 1.16.5, 1.17.1, 1.18.2, 1.19.x, 1.20.1, 1.20.4 |
 
 ## Source
 
