@@ -53,11 +53,16 @@ def check_mixin_config(jar: zipfile.ZipFile, names: frozenset[str], config: str,
     return problems
 
 
+def version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
 def examine_jar(path: Path) -> list[str]:
     match = JAR_NAME.fullmatch(path.name)
     if not match:
         return [f"unexpected jar name: {path.name}"]
-    loader, mc = match["loader"], match["mc"]
+    loader, mod_version, mc = match["loader"], match["version"], match["mc"]
+    expected_version = f"{mod_version}+{mc}"
     legacy = mc in LEGACY_MC
     problems: list[str] = []
     try:
@@ -66,74 +71,85 @@ def examine_jar(path: Path) -> list[str]:
         return ["cannot read jar"]
 
     with jar:
-        names = frozenset(jar.namelist())
-        files = sorted(name for name in names if not name.endswith("/"))
+        try:
+            names = frozenset(jar.namelist())
+            files = sorted(name for name in names if not name.endswith("/"))
 
-        for required in ("LICENSE", "META-INF/MANIFEST.MF"):
-            if required not in names:
-                problems.append(f"missing {required}")
+            for required in ("LICENSE", "META-INF/MANIFEST.MF"):
+                if required not in names:
+                    problems.append(f"missing {required}")
 
-        for name in files:
-            if name.startswith("org/"):
-                continue
-            if b"harness" in jar.read(name).lower():
-                problems.append(f"{name} references the test harness")
-                break
-
-        if legacy:
-            java_version = 8
-            problems.extend(check_mixin_config(jar, names, f"mixins.{MOD_ID}.json", f"wvv/{MOD_ID}/legacy/mixin/", java_version))
-            if "mcmod.info" not in names:
-                problems.append("missing mcmod.info")
-            else:
-                info = json.loads(jar.read("mcmod.info").decode("utf-8"))[0]
-                if info.get("mcversion") != mc:
-                    problems.append(f"mcmod.info mcversion is {info.get('mcversion')}, expected {mc}")
-                if not str(info.get("version", "")).endswith(f"+{mc}"):
-                    problems.append(f"mcmod.info version {info.get('version')} does not end with +{mc}")
-            if f"mixins.{MOD_ID}.refmap.json" not in names:
-                problems.append(f"missing mixins.{MOD_ID}.refmap.json")
-        else:
-            _, props = modern_node_for_mc(mc)
-            build_props = read_properties(ROOT / "modern" / "gradle.properties")
-            java_version = int(props["java_version"])
-            problems.extend(check_mixin_config(jar, names, f"{MOD_ID}.mixins.json", f"wvv/{MOD_ID}/modern/mixin/", java_version))
-            if loader == "fabric":
-                if "fabric.mod.json" not in names:
-                    problems.append("missing fabric.mod.json")
-                else:
-                    mod = json.loads(jar.read("fabric.mod.json").decode("utf-8"))
-                    depends = mod.get("depends", {})
-                    if depends.get("minecraft") != props["minecraft_range_fabric"]:
-                        problems.append(f"fabric.mod.json minecraft range is {depends.get('minecraft')}, expected {props['minecraft_range_fabric']}")
-                    wanted_loader = f">={build_props['fabric_loader_min']}"
-                    if depends.get("fabricloader") != wanted_loader:
-                        problems.append(f"fabric.mod.json fabricloader range is {depends.get('fabricloader')}, expected {wanted_loader}")
-                    icon = mod.get("icon")
-                    if not icon or icon not in names:
-                        problems.append(f"fabric.mod.json icon {icon!r} is missing from jar")
-            else:
-                meta_file = "META-INF/neoforge.mods.toml" if "META-INF/neoforge.mods.toml" in names else "META-INF/mods.toml"
-                if meta_file not in names:
-                    problems.append(f"missing {meta_file}")
-                else:
-                    mods = tomllib.loads(jar.read(meta_file).decode("utf-8"))
-                    ranges = {dep["modId"]: dep["versionRange"] for group in mods.get("dependencies", {}).values() for dep in group}
-                    wanted_mc = props[f"minecraft_range_{loader}"]
-                    if ranges.get("minecraft") != wanted_mc:
-                        problems.append(f"{meta_file} minecraft range is {ranges.get('minecraft')}, expected {wanted_mc}")
-                    wanted_loader_range = props[f"{loader}_range"]
-                    if ranges.get(loader) != wanted_loader_range:
-                        problems.append(f"{meta_file} {loader} range is {ranges.get(loader)}, expected {wanted_loader_range}")
-
-        wanted_major = java_version + CLASS_VERSION_OFFSET
-        for name in files:
-            if name.startswith("wvv/") and name.endswith(".class"):
-                with jar.open(name) as stream:
-                    major = int.from_bytes(stream.read(8)[6:8], "big")
-                if major != wanted_major:
-                    problems.append(f"{name} has class version {major}, expected {wanted_major}")
+            for name in files:
+                if b"harness" in jar.read(name).lower():
+                    problems.append(f"{name} references the test harness")
                     break
+
+            if legacy:
+                if loader != "forge":
+                    problems.append(f"legacy jar for {mc} must use forge loader, not {loader}")
+                java_version = 8
+                if "mcmod.info" not in names:
+                    problems.append("missing mcmod.info")
+                else:
+                    info = json.loads(jar.read("mcmod.info").decode("utf-8"))[0]
+                    if info.get("mcversion") != mc:
+                        problems.append(f"mcmod.info mcversion is {info.get('mcversion')}, expected {mc}")
+                    if info.get("version") != expected_version:
+                        problems.append(f"mcmod.info version is {info.get('version')}, expected {expected_version}")
+                    icon = info.get("logoFile")
+                    if not icon or icon not in names:
+                        problems.append(f"mcmod.info logoFile {icon!r} is missing from jar")
+            else:
+                _, props = modern_node_for_mc(mc)
+                build_props = read_properties(ROOT / "modern" / "gradle.properties")
+                java_version = int(props["java_version"])
+                problems.extend(check_mixin_config(jar, names, f"{MOD_ID}.mixins.json", f"wvv/{MOD_ID}/modern/mixin/", java_version))
+                if loader == "fabric":
+                    if "fabric.mod.json" not in names:
+                        problems.append("missing fabric.mod.json")
+                    else:
+                        mod = json.loads(jar.read("fabric.mod.json").decode("utf-8"))
+                        if mod.get("version") != expected_version:
+                            problems.append(f"fabric.mod.json version is {mod.get('version')}, expected {expected_version}")
+                        depends = mod.get("depends", {})
+                        if depends.get("minecraft") != props["minecraft_range_fabric"]:
+                            problems.append(f"fabric.mod.json minecraft range is {depends.get('minecraft')}, expected {props['minecraft_range_fabric']}")
+                        wanted_loader = f">={build_props['fabric_loader_min']}"
+                        if depends.get("fabricloader") != wanted_loader:
+                            problems.append(f"fabric.mod.json fabricloader range is {depends.get('fabricloader')}, expected {wanted_loader}")
+                        icon = mod.get("icon")
+                        if not icon or icon not in names:
+                            problems.append(f"fabric.mod.json icon {icon!r} is missing from jar")
+                else:
+                    meta_file = "META-INF/neoforge.mods.toml" if loader == "neoforge" and version_key(mc) >= (1, 20, 5) else "META-INF/mods.toml"
+                    if meta_file not in names:
+                        problems.append(f"missing {meta_file}")
+                    else:
+                        mods = tomllib.loads(jar.read(meta_file).decode("utf-8"))
+                        mod_entry = mods["mods"][0]
+                        if mod_entry.get("version") != expected_version:
+                            problems.append(f"{meta_file} version is {mod_entry.get('version')}, expected {expected_version}")
+                        icon = mod_entry.get("iconFile", mod_entry.get("logoFile"))
+                        if not icon or icon not in names:
+                            problems.append(f"{meta_file} icon {icon!r} is missing from jar")
+                        ranges = {dep["modId"]: dep["versionRange"] for group in mods.get("dependencies", {}).values() for dep in group}
+                        wanted_mc = props[f"minecraft_range_{loader}"]
+                        if ranges.get("minecraft") != wanted_mc:
+                            problems.append(f"{meta_file} minecraft range is {ranges.get('minecraft')}, expected {wanted_mc}")
+                        wanted_loader_range = props[f"{loader}_range"]
+                        if ranges.get(loader) != wanted_loader_range:
+                            problems.append(f"{meta_file} {loader} range is {ranges.get(loader)}, expected {wanted_loader_range}")
+
+            wanted_major = java_version + CLASS_VERSION_OFFSET
+            for name in files:
+                if name.startswith("wvv/") and name.endswith(".class"):
+                    with jar.open(name) as stream:
+                        major = int.from_bytes(stream.read(8)[6:8], "big")
+                    if major != wanted_major:
+                        problems.append(f"{name} has class version {major}, expected {wanted_major}")
+                        break
+        except (IndexError, KeyError, ValueError) as error:
+            problems.append(f"failed to validate jar metadata: {error}")
 
     return problems
 

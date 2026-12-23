@@ -10,7 +10,7 @@ plugins {
 stonecutter.active '26.4'
 
 stonecutter.parameters {
-    // In code, `/*$ minecraft*/ "26.3";` becomes the Minecraft version of the node.
+    // In code, `/*$ minecraft*/ "26.4.1";` becomes the Minecraft version of the node.
     def node = new Properties()
     file("versions/${current.project}/gradle.properties").withInputStream { node.load(it) }
     swaps.put('minecraft', "\"${node.minecraft_version}\";")

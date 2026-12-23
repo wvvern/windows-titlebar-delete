@@ -18,6 +18,8 @@ jobs:
       USER_AGENT: ${{ github.repository }} (GitHub Actions)
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Sync description
         run: |
           jq -n --rawfile body modrinth/DESCRIPTION.md '{body: $body}' > body.json

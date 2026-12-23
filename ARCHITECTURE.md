@@ -5,7 +5,7 @@ Windows Titlebar Delete strips the Win32 titlebar style bits from the Minecraft 
 | Folder | Contents |
 |--------|----------|
 | `core/` | All logic in plain Java 8, with no Minecraft, loader, Mixin, or LWJGL imports |
-| `modern/` | Fabric, Forge, and NeoForge adapters for 1.16.5 to 26.3, built with Stonecutter |
+| `modern/` | Fabric, Forge, and NeoForge adapters for 1.16.5 to 26.4, built with Stonecutter |
 | `legacy/` | Forge adapter for 1.8.9 and 1.12.2 |
 | `tools/` | Lint, release notes, and hidden-desktop harness scripts |
 
