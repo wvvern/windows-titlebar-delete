@@ -7,7 +7,7 @@ plugins {
 }
 
 // The code of this version is active in src/, and the Stonecutter task "Set active project to X" writes this line.
-stonecutter.active '26.3'
+stonecutter.active '26.4'
 
 stonecutter.parameters {
     // In code, `/*$ minecraft*/ "26.3";` becomes the Minecraft version of the node.

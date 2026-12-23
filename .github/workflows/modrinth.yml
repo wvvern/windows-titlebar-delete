@@ -42,7 +42,9 @@ jobs:
       - name: Read the game versions, the loaders and the changelog
         id: meta
         run: |
+          display_tag="${TAG%%+mc*}"
           {
+            echo "display_tag=$display_tag"
             echo "versions<<EOF"
             echo "$GAME_VERSIONS" | tr ' ' '\n'
             echo "EOF"
@@ -58,8 +60,8 @@ jobs:
           modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: dist/*.jar
-          name: Windows Titlebar Delete ${{ inputs.tag }} for ${{ inputs.loader }} ${{ inputs.mc }}
-          version: ${{ inputs.tag }}+${{ inputs.loader }}-${{ inputs.mc }}
+          name: Windows Titlebar Delete ${{ steps.meta.outputs.display_tag }} for ${{ inputs.loader }} ${{ inputs.mc }}
+          version: ${{ steps.meta.outputs.display_tag }}+${{ inputs.loader }}-${{ inputs.mc }}
           loaders: ${{ steps.meta.outputs.loaders }}
           game-versions: ${{ steps.meta.outputs.versions }}
           changelog: ${{ steps.meta.outputs.notes }}

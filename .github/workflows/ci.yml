@@ -1,6 +1,6 @@
 name: CI
 
-# Builds all jars and runs checks on every push/PR; tags like v2.0.0 trigger a GitHub release and Modrinth publish.
+# Builds all jars and runs checks on every push/PR; tags like v2.0.1 or v2.0.1+mc26.4 trigger a GitHub release and Modrinth publish.
 on:
   push:
     branches: [master]
@@ -20,6 +20,24 @@ env:
   TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
 
 jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      modern: ${{ steps.matrix.outputs.modern }}
+      legacy: ${{ steps.matrix.outputs.legacy }}
+      uploads: ${{ steps.matrix.outputs.uploads }}
+      jars: ${{ steps.matrix.outputs.jars }}
+      mod_version: ${{ steps.matrix.outputs.mod_version }}
+      scoped: ${{ steps.matrix.outputs.scoped }}
+      scope_label: ${{ steps.matrix.outputs.scope_label }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: matrix
+        run: python3 tools/ci-matrix.py --tag "$TAG" >> "$GITHUB_OUTPUT"
+
   check:
     name: Check
     runs-on: ubuntu-latest
@@ -27,6 +45,8 @@ jobs:
       notes: ${{ steps.notes.outputs.notes }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -35,9 +55,12 @@ jobs:
             21
             25
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          validate-wrappers: true
       - name: Configure Maven Central mirror
         run: install -D .github/gradle/maven-central-mirror.gradle ~/.gradle/init.d/maven-central-mirror.gradle
       - run: bash tools/lint.sh
+      - run: python3 -m unittest discover -s tools -p 'test_*.py'
       - run: ./gradlew --configure-on-demand -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64 :core:check
         working-directory: modern
       - name: Release notes
@@ -50,37 +73,17 @@ jobs:
 
   modern:
     name: Build ${{ matrix.target.mc }}
+    needs: plan
+    if: needs.plan.outputs.modern != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # node: the folder in modern/versions.
-        # mc: minecraft_version of the node, which is the end of the jar name.
-        # java: java_version of the node.
-        # loaders: the branches in modern/settings.gradle that have the node.
-        # fabric_loaders: the Modrinth loaders of the Fabric jar, with quilt only where a released Quilt Loader starts the mod.
-        # game_versions: the released versions in minecraft_range_* of the node, with one value per line for mc-publish.
-        target: &modern
-          - { node: '1.16.5', mc: '1.16.5', java: 8, loaders: [fabric, forge], fabric_loaders: "fabric\nquilt", game_versions: '1.16.5' }
-          - { node: '1.17.1', mc: '1.17.1', java: 16, loaders: [fabric, forge], fabric_loaders: "fabric\nquilt", game_versions: '1.17.1' }
-          - { node: '1.18.2', mc: '1.18.2', java: 17, loaders: [fabric, forge], fabric_loaders: "fabric\nquilt", game_versions: '1.18.2' }
-          - { node: '1.19.2', mc: '1.19.2', java: 17, loaders: [fabric, forge], fabric_loaders: "fabric\nquilt", game_versions: "1.19\n1.19.1\n1.19.2" }
-          - { node: '1.19.4', mc: '1.19.4', java: 17, loaders: [fabric, forge], fabric_loaders: "fabric\nquilt", game_versions: '1.19.4' }
-          - { node: '1.20.1', mc: '1.20.1', java: 17, loaders: [fabric, forge], fabric_loaders: "fabric\nquilt", game_versions: "1.20\n1.20.1" }
-          - { node: '1.20.4', mc: '1.20.4', java: 17, loaders: [fabric, forge, neoforge], fabric_loaders: "fabric\nquilt", game_versions: "1.20.3\n1.20.4" }
-          - { node: '1.20.6', mc: '1.20.6', java: 21, loaders: [fabric, neoforge], fabric_loaders: "fabric\nquilt", game_versions: "1.20.5\n1.20.6" }
-          - { node: '1.21.1', mc: '1.21.1', java: 21, loaders: [fabric, neoforge], fabric_loaders: "fabric\nquilt", game_versions: "1.21\n1.21.1" }
-          - { node: '1.21.3', mc: '1.21.3', java: 21, loaders: [fabric, neoforge], fabric_loaders: "fabric\nquilt", game_versions: "1.21.2\n1.21.3" }
-          - { node: '1.21.4', mc: '1.21.4', java: 21, loaders: [fabric, neoforge], fabric_loaders: "fabric\nquilt", game_versions: '1.21.4' }
-          - { node: '1.21.5', mc: '1.21.5', java: 21, loaders: [fabric, neoforge], fabric_loaders: "fabric\nquilt", game_versions: '1.21.5' }
-          - { node: '1.21.8', mc: '1.21.8', java: 21, loaders: [fabric, neoforge], fabric_loaders: "fabric\nquilt", game_versions: "1.21.6\n1.21.7\n1.21.8" }
-          - { node: '1.21.10', mc: '1.21.10', java: 21, loaders: [fabric, neoforge], fabric_loaders: "fabric\nquilt", game_versions: "1.21.9\n1.21.10" }
-          - { node: '1.21.11', mc: '1.21.11', java: 21, loaders: [fabric, neoforge], fabric_loaders: "fabric\nquilt", game_versions: '1.21.11' }
-          - { node: '26.1', mc: '26.1.2', java: 25, loaders: [fabric, neoforge], fabric_loaders: fabric, game_versions: "26.1\n26.1.1\n26.1.2" }
-          - { node: '26.2', mc: '26.2', java: 25, loaders: [fabric, neoforge], fabric_loaders: fabric, game_versions: '26.2' }
-          - { node: '26.3', mc: '26.3', java: 25, loaders: [fabric, neoforge], fabric_loaders: fabric, game_versions: '26.3' }
+        target: ${{ fromJSON(needs.plan.outputs.modern) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -89,6 +92,8 @@ jobs:
             ${{ matrix.target.java }}
             25
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          validate-wrappers: true
       - name: Configure Maven Central mirror
         run: install -D .github/gradle/maven-central-mirror.gradle ~/.gradle/init.d/maven-central-mirror.gradle
       - name: Build
@@ -98,16 +103,19 @@ jobs:
           MC: ${{ matrix.target.mc }}
           JAVA: ${{ matrix.target.java }}
           LOADERS: ${{ join(matrix.target.loaders, ' ') }}
+          MOD_VERSION: ${{ needs.plan.outputs.mod_version }}
         # Configure on demand so that Gradle sets up only the projects of this node.
         run: |
           tasks=""
           for loader in $LOADERS; do tasks="$tasks :$loader:$NODE:releaseJar"; done
           ./gradlew --configure-on-demand -Porg.gradle.java.installations.fromEnv=JAVA_HOME_${JAVA}_X64,JAVA_HOME_25_X64 \
-            ${TAG:+-Pmod_version=${TAG#v}} $tasks
+            ${MOD_VERSION:+-Pmod_version=$MOD_VERSION} $tasks
           mkdir -p ../dist
           for loader in $LOADERS; do
             cp "$loader/versions/$NODE/build/libs/windowstitlebardelete-$loader-"*"+$MC.jar" ../dist/
           done
+      - name: Validate jars
+        run: python3 tools/check-jar.py dist
       - uses: actions/upload-artifact@v7
         with:
           name: jars-${{ matrix.target.mc }}
@@ -115,10 +123,18 @@ jobs:
           if-no-files-found: error
 
   legacy:
-    name: Build 1.8.9 and 1.12.2
+    name: Build ${{ matrix.target.mc }}
+    needs: plan
+    if: needs.plan.outputs.legacy != '[]'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.legacy) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -127,27 +143,36 @@ jobs:
             8
             21
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          validate-wrappers: true
       - name: Configure Maven Central mirror
         run: install -D .github/gradle/maven-central-mirror.gradle ~/.gradle/init.d/maven-central-mirror.gradle
       - name: Build
         working-directory: legacy
-        run: ./gradlew -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_21_X64 ${TAG:+-PmodVersion=${TAG#v}} build
-      # One artifact for each Minecraft version, as the modern job makes.
+        env:
+          MC: ${{ matrix.target.mc }}
+          MOD_VERSION: ${{ needs.plan.outputs.mod_version }}
+        run: |
+          ./gradlew -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_21_X64 \
+            ${MOD_VERSION:+-PmodVersion=$MOD_VERSION} ":$MC:build"
+          mkdir -p ../dist
+          cp "versions/$MC/build/libs/windowstitlebardelete-forge-"*"+$MC.jar" ../dist/
+      - name: Validate jars
+        run: python3 tools/check-jar.py dist
       - uses: actions/upload-artifact@v7
         with:
-          name: jars-1.8.9
-          path: legacy/versions/1.8.9/build/libs/windowstitlebardelete-forge-*.jar
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        with:
-          name: jars-1.12.2
-          path: legacy/versions/1.12.2/build/libs/windowstitlebardelete-forge-*.jar
+          name: jars-${{ matrix.target.mc }}
+          path: dist/*.jar
           if-no-files-found: error
 
   release:
     name: Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [check, modern, legacy]
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.plan.result == 'success' && needs.check.result == 'success' &&
+      (needs.modern.result == 'success' || needs.modern.result == 'skipped') &&
+      (needs.legacy.result == 'success' || needs.legacy.result == 'skipped')
+    needs: [plan, check, modern, legacy]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -158,6 +183,12 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Verify jar count
+        env:
+          JARS: ${{ needs.plan.outputs.jars }}
+        run: |
+          jars=(dist/*.jar)
+          test "${#jars[@]}" -eq "$JARS"
       - uses: actions/attest-build-provenance@v3
         with:
           subject-path: dist/*.jar
@@ -165,8 +196,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ needs.check.outputs.notes }}
+          MOD_VERSION: ${{ needs.plan.outputs.mod_version }}
+          SCOPED: ${{ needs.plan.outputs.scoped }}
+          SCOPE_LABEL: ${{ needs.plan.outputs.scope_label }}
         run: |
-          jar="$(cd dist && ls windowstitlebardelete-fabric-*.jar | tail -1)"
+          shopt -s nullglob
+          fabric_jars=(dist/windowstitlebardelete-fabric-*.jar)
+          if [ "${#fabric_jars[@]}" -gt 0 ]; then
+            jar="$(basename "${fabric_jars[-1]}")"
+          else
+            all_jars=(dist/*.jar)
+            jar="$(basename "${all_jars[-1]}")"
+          fi
           cat > notes.md <<EOF
           $NOTES
 
@@ -176,21 +217,24 @@ jobs:
           gh attestation verify $jar -R $GITHUB_REPOSITORY
           ~~~
           EOF
-          gh release create "$TAG" dist/*.jar --repo "$GITHUB_REPOSITORY" --title "Windows Titlebar Delete ${TAG#v}" --notes-file notes.md
+          title="Windows Titlebar Delete $MOD_VERSION"
+          latest_flag=()
+          if [ "$SCOPED" = "true" ]; then
+            title="$title (Minecraft $SCOPE_LABEL)"
+            latest_flag=(--latest=false)
+          fi
+          gh release create "$TAG" dist/*.jar --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md "${latest_flag[@]}"
 
   modrinth:
     name: Modrinth ${{ matrix.target.mc }}
     # Needs the repository variable MODRINTH_PROJECT_ID and the secret MODRINTH_TOKEN.
     if: vars.MODRINTH_PROJECT_ID != ''
-    needs: [check, release]
+    needs: [plan, check, release]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        target: *modern
-        include:
-          - { target: { mc: '1.8.9', loaders: [forge], game_versions: '1.8.9' } }
-          - { target: { mc: '1.12.2', loaders: [forge], game_versions: '1.12.2' } }
+        target: ${{ fromJSON(needs.plan.outputs.uploads) }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -204,8 +248,8 @@ jobs:
           modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: dist/windowstitlebardelete-fabric-*.jar
-          name: Windows Titlebar Delete ${{ env.TAG }} for fabric ${{ matrix.target.mc }}
-          version: ${{ env.TAG }}+fabric-${{ matrix.target.mc }}
+          name: Windows Titlebar Delete v${{ needs.plan.outputs.mod_version }} for fabric ${{ matrix.target.mc }}
+          version: v${{ needs.plan.outputs.mod_version }}+fabric-${{ matrix.target.mc }}
           loaders: ${{ matrix.target.fabric_loaders }}
           game-versions: ${{ matrix.target.game_versions }}
           changelog: ${{ needs.check.outputs.notes }}
@@ -216,8 +260,8 @@ jobs:
           modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: dist/windowstitlebardelete-forge-*.jar
-          name: Windows Titlebar Delete ${{ env.TAG }} for forge ${{ matrix.target.mc }}
-          version: ${{ env.TAG }}+forge-${{ matrix.target.mc }}
+          name: Windows Titlebar Delete v${{ needs.plan.outputs.mod_version }} for forge ${{ matrix.target.mc }}
+          version: v${{ needs.plan.outputs.mod_version }}+forge-${{ matrix.target.mc }}
           loaders: forge
           game-versions: ${{ matrix.target.game_versions }}
           changelog: ${{ needs.check.outputs.notes }}
@@ -228,8 +272,8 @@ jobs:
           modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: dist/windowstitlebardelete-neoforge-*.jar
-          name: Windows Titlebar Delete ${{ env.TAG }} for neoforge ${{ matrix.target.mc }}
-          version: ${{ env.TAG }}+neoforge-${{ matrix.target.mc }}
+          name: Windows Titlebar Delete v${{ needs.plan.outputs.mod_version }} for neoforge ${{ matrix.target.mc }}
+          version: v${{ needs.plan.outputs.mod_version }}+neoforge-${{ matrix.target.mc }}
           loaders: neoforge
           game-versions: ${{ matrix.target.game_versions }}
           changelog: ${{ needs.check.outputs.notes }}

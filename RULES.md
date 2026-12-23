@@ -10,7 +10,7 @@ JDK 21 and 25 (Gradle downloads any node-specific JDKs automatically). Harness r
 - Only `core.win32` may use JNA, restricted to APIs compatible with JNA 3.4.0 through 5.x (no `jna-platform`).
 - Keep decisions in `core/`; mixin handlers and loader events only forward calls. Mixin handler names start with `wtd$`.
 - Config objects are immutable; update via `with*` methods.
-- Stonecutter comments (`//? if`) belong only in `modern/`, never in `core/`. Keep Stonecutter active on `26.3`.
+- Stonecutter comments (`//? if`) belong only in `modern/`, never in `core/`. Keep Stonecutter active on `26.4`.
 - Release builds must never include harness code. Pass `--project-cache-dir .gradle-harness -Pharness=<dir>` for harness runs so caches stay isolated.
 - Tracked text files are ASCII with spaces (no tabs, no trailing spaces, trailing newline). Comments explain why, not what. No `TODO` or `FIXME`.
 
@@ -33,8 +33,8 @@ cd legacy && ./gradlew build
 Run the hidden-desktop harness on Windows before releasing:
 
 ```powershell
-pwsh -Command "./tools/harness.ps1 -Targets forge-1.8.9,fabric-1.21.11,neoforge-26.3 -OutDir build\harness"
-pwsh -Command "./tools/harness.ps1 -Targets forge-1.8.9,fabric-1.21.11,neoforge-26.3 -Commands remember.txt -OutDir build\harness-remember"
+pwsh -Command "./tools/harness.ps1 -Targets forge-1.8.9,fabric-1.21.11,neoforge-26.4 -OutDir build\harness"
+pwsh -Command "./tools/harness.ps1 -Targets forge-1.8.9,fabric-1.21.11,neoforge-26.4 -Commands remember.txt -OutDir build\harness-remember"
 ```
 
 ## Commit
@@ -45,4 +45,4 @@ pwsh -Command "./tools/harness.ps1 -Targets forge-1.8.9,fabric-1.21.11,neoforge-
 
 1. Verify CI is green on `master` and harness runs pass on Windows.
 2. Bump `mod_version` in `modern/gradle.properties` and add the version section to `CHANGELOG.md` (`bash tools/release-notes.sh X.Y.Z` must print it).
-3. Push `master`, then push tag `vX.Y.Z`. CI builds all 39 jars, publishes the GitHub release with attestations, uploads to Modrinth, sets versions to client-only, and syncs `modrinth/DESCRIPTION.md`.
+3. Push `master`, then push tag `vX.Y.Z` for a full release (all 41 jars) or `vX.Y.Z+mc<node>` (e.g. `v2.0.1+mc26.4`) for a compatibility-only release that builds and publishes only the named node(s) without bumping older Minecraft versions. CI publishes the GitHub release with attestations, uploads to Modrinth, sets versions to client-only, and syncs `modrinth/DESCRIPTION.md`.

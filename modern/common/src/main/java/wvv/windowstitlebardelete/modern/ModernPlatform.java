@@ -9,7 +9,7 @@ import wvv.windowstitlebardelete.core.Titlebar;
 import java.io.File;
 
 final class ModernPlatform implements Platform {
-    private static final String MINECRAFT = /*$ minecraft*/ "26.3";
+    private static final String MINECRAFT = /*$ minecraft*/ "26.4.1";
     private static final Logger LOG = LogManager.getLogger(Titlebar.MOD_NAME);
 
     private final String loader;

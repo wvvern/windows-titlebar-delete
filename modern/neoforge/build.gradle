@@ -6,7 +6,12 @@ architectury {
 }
 
 repositories {
-    maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' }
+    // Query NeoForged exclusively for net.neoforged to avoid unrelated repositories timing out or rate limiting.
+    exclusiveContent {
+        forRepository { maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' } }
+        filter { includeGroup 'net.neoforged' }
+    }
+    maven { name = 'NeoForged libraries'; url = 'https://maven.neoforged.net/releases' }
 }
 
 dependencies {

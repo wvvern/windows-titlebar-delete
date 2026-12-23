@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1+mc26.4
+
+Compatibility release for Minecraft 26.4 and 26.4.1 on Fabric and NeoForge. Older Minecraft versions are unchanged from `v2.0.1`.
+
+- compat: Support Minecraft 26.4 and 26.4.1 on Fabric and NeoForge
+
 ## 2.0.1
 
 - build: Package the Apache-2.0 `LICENSE` file in modern and legacy release jars
