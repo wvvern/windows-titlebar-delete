@@ -9,3 +9,5 @@ runs/
 *.iml
 .vscode/
 .kotlin/
+__pycache__/
+*.pyc
